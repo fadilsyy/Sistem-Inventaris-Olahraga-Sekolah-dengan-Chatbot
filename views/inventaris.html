@@ -83,13 +83,13 @@
           </svg>
         </button>
 
-        <span class="hidden sm:inline-flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-brand-100">
+        <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-brand-100">
           <svg class="w-3.5 h-3.5 text-brand-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
             <circle cx="12" cy="7" r="4"></circle>
           </svg>
           <span id="nav-user-name" class="truncate max-w-[140px]">Petugas Gudang</span>
-        </span>
+        </div>
 
         <button id="btn-logout" type="button" class="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-xs font-semibold text-white transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -174,10 +174,10 @@
       </article>
     </section>
 
-    <!-- Search & Multi-Filter Bar -->
-    <section aria-label="Pencarian dan Filter Inventaris" class="sp-card sp-fade-up p-4" style="animation-delay: 150ms;">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <div class="lg:col-span-2">
+    <!-- Search & Filter Chips Bar -->
+    <section aria-label="Pencarian dan Filter Inventaris" class="sp-card sp-fade-up p-4 space-y-3" style="animation-delay: 150ms;">
+      <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+        <div class="flex-1 min-w-0">
           <label for="filter-search" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Cari Nama / Kode Barang</label>
           <div class="relative">
             <svg class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -193,58 +193,82 @@
           </div>
         </div>
 
-        <div>
-          <label for="filter-kategori" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Kategori</label>
-          <select id="filter-kategori" class="sp-select min-h-[40px]">
-            <option value="">Semua Kategori</option>
-            <option value="Sport">Sport</option>
-            <option value="Non-Sport">Non-Sport</option>
-          </select>
-        </div>
+        <div id="filter-menu-container" class="relative shrink-0">
+          <button
+            type="button"
+            id="btn-filter"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="filter-type-popup"
+            class="sp-btn-secondary min-h-[40px] px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-2"
+          >
+            <svg class="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+            </svg>
+            <span>Filter</span>
+          </button>
 
-        <div>
-          <span class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Kondisi</span>
-          <fieldset id="filter-kondisi-group" class="flex items-center justify-between gap-2 px-3 py-2 min-h-[40px] text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
-            <label class="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-medium">
-              <input type="checkbox" value="Baik" class="chk-filter-kondisi rounded border-slate-300 dark:border-slate-600 text-emerald-700 focus:ring-emerald-600">
-              <span>Baik</span>
-            </label>
-            <label class="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-medium">
-              <input type="checkbox" value="Cukup" class="chk-filter-kondisi rounded border-slate-300 dark:border-slate-600 text-amber-600 focus:ring-amber-600">
-              <span>Cukup</span>
-            </label>
-            <label class="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-medium">
-              <input type="checkbox" value="Rusak" class="chk-filter-kondisi rounded border-slate-300 dark:border-slate-600 text-red-600 focus:ring-red-600">
-              <span>Rusak</span>
-            </label>
-          </fieldset>
-        </div>
-
-        <div>
-          <label for="filter-status-stok" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status</label>
-          <div class="flex gap-2">
-            <select id="filter-status-stok" class="sp-select min-h-[40px]">
-              <option value="" selected>Semua</option>
-              <option value="TERSEDIA">Tersedia</option>
-              <option value="DIPINJAM">Dipinjam</option>
-            </select>
-            <button
-              type="button"
-              id="btn-reset-filter"
-              title="Reset Filter"
-              class="sp-btn-secondary px-3 py-2 text-xs min-h-[40px] shrink-0"
-            >
-              Reset
+          <div
+            id="filter-type-popup"
+            role="menu"
+            aria-label="Pilih Jenis Filter"
+            class="hidden absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-20 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg py-1.5 text-sm"
+          >
+            <button type="button" role="menuitem" data-filter-type="nama" class="filter-type-option w-full px-3.5 py-2 min-h-[40px] text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:bg-slate-100 dark:focus-visible:bg-slate-800">
+              <span>Nama</span>
+              <span data-active-indicator class="hidden text-xs font-semibold text-brand-700 dark:text-brand-400">Aktif</span>
+            </button>
+            <button type="button" role="menuitem" data-filter-type="kategori" class="filter-type-option w-full px-3.5 py-2 min-h-[40px] text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:bg-slate-100 dark:focus-visible:bg-slate-800">
+              <span>Kategori</span>
+              <span data-active-indicator class="hidden text-xs font-semibold text-brand-700 dark:text-brand-400">Aktif</span>
+            </button>
+            <button type="button" role="menuitem" data-filter-type="kondisi" class="filter-type-option w-full px-3.5 py-2 min-h-[40px] text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:bg-slate-100 dark:focus-visible:bg-slate-800">
+              <span>Kondisi</span>
+              <span data-active-indicator class="hidden text-xs font-semibold text-brand-700 dark:text-brand-400">Aktif</span>
+            </button>
+            <button type="button" role="menuitem" data-filter-type="status" class="filter-type-option w-full px-3.5 py-2 min-h-[40px] text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:bg-slate-100 dark:focus-visible:bg-slate-800">
+              <span>Status</span>
+              <span data-active-indicator class="hidden text-xs font-semibold text-brand-700 dark:text-brand-400">Aktif</span>
+            </button>
+            <button type="button" role="menuitem" data-filter-type="tanggal_ditambahkan" class="filter-type-option w-full px-3.5 py-2 min-h-[40px] text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:bg-slate-100 dark:focus-visible:bg-slate-800">
+              <span>Tanggal ditambahkan</span>
+              <span data-active-indicator class="hidden text-xs font-semibold text-brand-700 dark:text-brand-400">Aktif</span>
+            </button>
+            <button type="button" role="menuitem" data-filter-type="tanggal_diubah" class="filter-type-option w-full px-3.5 py-2 min-h-[40px] text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:bg-slate-100 dark:focus-visible:bg-slate-800">
+              <span>Tanggal diubah</span>
+              <span data-active-indicator class="hidden text-xs font-semibold text-brand-700 dark:text-brand-400">Aktif</span>
             </button>
           </div>
         </div>
+      </div>
+
+      <div id="active-filters-row" class="hidden flex-wrap items-center gap-2 pt-1">
+        <div id="active-filter-chips" class="flex flex-wrap items-center gap-2"></div>
+        <button
+          type="button"
+          id="btn-clear-all-filters"
+          class="min-h-[40px] px-2.5 text-xs font-semibold text-brand-700 dark:text-brand-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 rounded-lg"
+        >
+          Hapus semua filter
+        </button>
       </div>
     </section>
 
     <!-- Inventory Table -->
     <section class="sp-card sp-fade-up overflow-hidden" style="animation-delay: 220ms;">
-      <header class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <header class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
         <h2 class="font-display text-lg font-bold text-slate-900 dark:text-white tracking-tight">Daftar Perlengkapan Olahraga</h2>
+        <button
+          type="button"
+          id="btn-sort-direction"
+          aria-label="Urutan Kode naik. Klik untuk mengubah arah urutan"
+          class="sp-btn-secondary min-h-[40px] px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+        >
+          <svg id="icon-sort-direction" class="w-4 h-4 shrink-0 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m18 15-6-6-6 6"></path>
+          </svg>
+          <span id="label-sort-direction">Naik</span>
+        </button>
       </header>
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
@@ -376,7 +400,7 @@
             Batal
           </button>
           <button type="submit" id="btn-save-barang" class="sp-btn-primary py-2 px-5 text-sm">
-            Simpan Barang
+            Simpan
           </button>
         </footer>
       </form>
