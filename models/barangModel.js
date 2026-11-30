@@ -22,7 +22,16 @@ function enrichBarang(row) {
   };
 }
 
-async function findAll({ search = '', kategori = '', kondisi = '', statusStok = '' } = {}) {
+async function findAll({
+  search = '',
+  kategori = '',
+  kondisi = '',
+  statusStok = '',
+  tglDitambahDariIso = '',
+  tglDitambahSampaiIso = '',
+  tglDiubahDariIso = '',
+  tglDiubahSampaiIso = ''
+} = {}) {
   const supabase = getDbClient();
 
   let query = supabase
@@ -33,6 +42,19 @@ async function findAll({ search = '', kategori = '', kondisi = '', statusStok = 
 
   if (kategori) {
     query = query.eq('kategori', kategori);
+  }
+
+  if (tglDitambahDariIso) {
+    query = query.gte('created_at', tglDitambahDariIso);
+  }
+  if (tglDitambahSampaiIso) {
+    query = query.lt('created_at', tglDitambahSampaiIso);
+  }
+  if (tglDiubahDariIso) {
+    query = query.gte('updated_at', tglDiubahDariIso);
+  }
+  if (tglDiubahSampaiIso) {
+    query = query.lt('updated_at', tglDiubahSampaiIso);
   }
 
   const { data, error } = await query;

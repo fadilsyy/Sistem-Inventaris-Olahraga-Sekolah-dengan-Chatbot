@@ -3,12 +3,29 @@ const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/responseHelper');
 
 const getAll = asyncHandler(async (req, res) => {
-  const { search, kategori, kondisi, statusStok } = req.query;
+  const {
+    search,
+    kategori,
+    kondisi,
+    statusStok,
+    tglDitambahDari,
+    tglDitambahSampai,
+    tglDiubahDari,
+    tglDiubahSampai,
+    urutKunci,
+    urutArah
+  } = req.query;
   const { items, summary } = await barangService.listBarang({
     search,
     kategori,
     kondisi,
-    statusStok
+    statusStok,
+    tglDitambahDari,
+    tglDitambahSampai,
+    tglDiubahDari,
+    tglDiubahSampai,
+    urutKunci,
+    urutArah
   });
 
   return sendSuccess(res, {

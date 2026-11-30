@@ -4,6 +4,156 @@ const AppError = require('../utils/AppError');
 
 const VALID_KATEGORI = ['Sport', 'Non-Sport'];
 const VALID_KONDISI = ['Baik', 'Cukup', 'Rusak'];
+const VALID_URUT_KUNCI = ['kode', 'nama', 'kategori', 'status', 'kondisi', 'ditambahkan', 'diubah'];
+const VALID_URUT_ARAH = ['asc', 'desc'];
+const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function ensureNotArray(value, label) {
+  if (Array.isArray(value)) {
+    throw new AppError(`Parameter ${label} tidak boleh diulang.`, 400);
+  }
+}
+
+function parseWibDateBound(value, label, { isEndExclusive = false } = {}) {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return null;
+  }
+  ensureNotArray(value, label);
+  const str = String(value).trim();
+  const match = DATE_ONLY_REGEX.exec(str);
+  if (!match) {
+    throw new AppError(`Parameter ${label} harus berformat YYYY-MM-DD yang valid.`, 400);
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  const checkDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    checkDate.getUTCFullYear() !== year ||
+    checkDate.getUTCMonth() !== month - 1 ||
+    checkDate.getUTCDate() !== day
+  ) {
+    throw new AppError(`Tanggal pada parameter ${label} ("${str}") tidak valid secara kalender.`, 400);
+  }
+
+  const targetDate = isEndExclusive
+    ? new Date(Date.UTC(year, month - 1, day + 1))
+    : new Date(Date.UTC(year, month - 1, day));
+
+  const y = String(targetDate.getUTCFullYear()).padStart(4, '0');
+  const m = String(targetDate.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(targetDate.getUTCDate()).padStart(2, '0');
+
+  return {
+    raw: str,
+    epochMs: Date.parse(`${y}-${m}-${d}T00:00:00+07:00`),
+    isoWib: `${y}-${m}-${d}T00:00:00+07:00`
+  };
+}
+
+function parseSortParams(urutKunci, urutArah) {
+  ensureNotArray(urutKunci, 'urutKunci');
+  ensureNotArray(urutArah, 'urutArah');
+
+  const rawKey = urutKunci !== undefined && urutKunci !== null ? String(urutKunci).trim() : '';
+  const rawDir = urutArah !== undefined && urutArah !== null ? String(urutArah).trim() : '';
+
+  if (rawDir !== '' && !VALID_URUT_ARAH.includes(rawDir)) {
+    throw new AppError('Parameter urutArah harus bernilai asc atau desc.', 400);
+  }
+
+  if (rawKey === '') {
+    return { urutKunci: '', urutArah: '' };
+  }
+
+  if (!VALID_URUT_KUNCI.includes(rawKey)) {
+    throw new AppError(
+      `Parameter urutKunci tidak valid. Nilai yang diizinkan: ${VALID_URUT_KUNCI.join(', ')}.`,
+      400
+    );
+  }
+
+  return {
+    urutKunci: rawKey,
+    urutArah: rawDir === '' ? 'asc' : rawDir
+  };
+}
+
+function parseKondisiList(kondisi) {
+  if (!kondisi) return [];
+  const rawItems = Array.isArray(kondisi) ? kondisi : String(kondisi).split(',');
+  return rawItems.map((k) => String(k).trim()).filter((k) => VALID_KONDISI.includes(k));
+}
+
+function compareKodeAsc(a, b) {
+  return String(a.kode_barang || '').localeCompare(String(b.kode_barang || ''), undefined, {
+    numeric: true,
+    sensitivity: 'base'
+  });
+}
+
+function sortItemsInMemory(items, urutKunci, urutArah, { statusStok = '', kondisi = '' } = {}) {
+  if (!urutKunci) return items;
+
+  const dirFactor = urutArah === 'desc' ? -1 : 1;
+  const selectedKondisi = parseKondisiList(kondisi);
+  const statusMode = String(statusStok || '').trim().toUpperCase() === 'DIPINJAM' ? 'DIPINJAM' : 'TERSEDIA';
+
+  return [...items].sort((a, b) => {
+    let primaryCmp = 0;
+
+    switch (urutKunci) {
+      case 'kode':
+        primaryCmp = compareKodeAsc(a, b);
+        break;
+      case 'nama':
+        primaryCmp = String(a.nama_barang || '').localeCompare(String(b.nama_barang || ''), undefined, {
+          sensitivity: 'base'
+        });
+        break;
+      case 'kategori': {
+        const rankA = a.kategori === 'Non-Sport' ? 0 : a.kategori === 'Sport' ? 1 : 2;
+        const rankB = b.kategori === 'Non-Sport' ? 0 : b.kategori === 'Sport' ? 1 : 2;
+        primaryCmp = rankA - rankB;
+        break;
+      }
+      case 'status': {
+        const valA = statusMode === 'DIPINJAM' ? Number(a.stok_dipinjam) || 0 : Number(a.stok_tersedia) || 0;
+        const valB = statusMode === 'DIPINJAM' ? Number(b.stok_dipinjam) || 0 : Number(b.stok_tersedia) || 0;
+        primaryCmp = valA - valB;
+        break;
+      }
+      case 'kondisi': {
+        if (selectedKondisi.length > 0) {
+          const sumKondisi = (item) =>
+            selectedKondisi.reduce((acc, k) => acc + (Number(item[KONDISI_FIELD_MAP[k]]) || 0), 0);
+          primaryCmp = sumKondisi(a) - sumKondisi(b);
+        }
+        break;
+      }
+      case 'ditambahkan': {
+        const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
+        primaryCmp = timeA - timeB;
+        break;
+      }
+      case 'diubah': {
+        const timeA = a.updated_at ? new Date(a.updated_at).getTime() : 0;
+        const timeB = b.updated_at ? new Date(b.updated_at).getTime() : 0;
+        primaryCmp = timeA - timeB;
+        break;
+      }
+      default:
+        primaryCmp = 0;
+    }
+
+    const directedPrimary = primaryCmp * dirFactor;
+    if (directedPrimary !== 0) return directedPrimary;
+    return compareKodeAsc(a, b);
+  });
+}
 
 const KONDISI_FIELD_MAP = {
   Baik: 'stok_baik',
@@ -44,7 +194,38 @@ function validateBaseFields({ kode_barang, nama_barang, kategori, satuan, deskri
 }
 
 async function listBarang(filters = {}) {
-  const items = await barangModel.findAll(filters);
+  const tglDitambahDariBound = parseWibDateBound(filters.tglDitambahDari, 'tglDitambahDari', { isEndExclusive: false });
+  const tglDitambahSampaiBound = parseWibDateBound(filters.tglDitambahSampai, 'tglDitambahSampai', { isEndExclusive: true });
+  const tglDiubahDariBound = parseWibDateBound(filters.tglDiubahDari, 'tglDiubahDari', { isEndExclusive: false });
+  const tglDiubahSampaiBound = parseWibDateBound(filters.tglDiubahSampai, 'tglDiubahSampai', { isEndExclusive: true });
+
+  if (
+    tglDitambahDariBound &&
+    tglDitambahSampaiBound &&
+    tglDitambahDariBound.epochMs >= tglDitambahSampaiBound.epochMs
+  ) {
+    throw new AppError('Tanggal mulai (tglDitambahDari) tidak boleh lebih besar dari tanggal akhir (tglDitambahSampai).', 400);
+  }
+
+  if (
+    tglDiubahDariBound &&
+    tglDiubahSampaiBound &&
+    tglDiubahDariBound.epochMs >= tglDiubahSampaiBound.epochMs
+  ) {
+    throw new AppError('Tanggal mulai (tglDiubahDari) tidak boleh lebih besar dari tanggal akhir (tglDiubahSampai).', 400);
+  }
+
+  const sortConfig = parseSortParams(filters.urutKunci, filters.urutArah);
+
+  const rawItems = await barangModel.findAll({
+    ...filters,
+    tglDitambahDariIso: tglDitambahDariBound ? tglDitambahDariBound.isoWib : '',
+    tglDitambahSampaiIso: tglDitambahSampaiBound ? tglDitambahSampaiBound.isoWib : '',
+    tglDiubahDariIso: tglDiubahDariBound ? tglDiubahDariBound.isoWib : '',
+    tglDiubahSampaiIso: tglDiubahSampaiBound ? tglDiubahSampaiBound.isoWib : ''
+  });
+
+  const items = sortItemsInMemory(rawItems, sortConfig.urutKunci, sortConfig.urutArah, filters);
 
   const summary = items.reduce(
     (acc, item) => {
