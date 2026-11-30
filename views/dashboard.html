@@ -9,8 +9,7 @@
     (function () {
       try {
         var t = localStorage.getItem('sportify_theme');
-        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (t === 'dark' || (!t && prefersDark)) {
+        if (t === 'dark') {
           document.documentElement.classList.add('dark');
         } else {
           document.documentElement.classList.remove('dark');

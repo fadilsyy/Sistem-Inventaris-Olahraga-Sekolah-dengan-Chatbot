@@ -1,7 +1,7 @@
 {
-  "name": "inventaris-gudang-olahraga",
+  "name": "Sportify",
   "version": "1.1.0",
-  "description": "Sistem Inventaris Olahraga Sekolah dengan Chatbot (Unified MVC Monolith)",
+  "description": "Sistem Inventaris Olahraga Sekolah dengan Chatbot",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
