@@ -3,7 +3,7 @@ const env = require('./config/env');
 
 const server = app.listen(env.port, () => {
   console.log('======================================================');
-  console.log('Sistem Inventaris Olahraga Sekolah v1.1 (Unified MVC)');
+  console.log('Sportify v1.1');
   console.log(`Server aktif pada : http://localhost:${env.port}`);
   console.log(`Environment       : ${env.nodeEnv}`);
   console.log('======================================================');
