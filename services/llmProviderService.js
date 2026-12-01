@@ -110,7 +110,7 @@ function extractGroqText(data) {
   return typeof content === 'string' ? content.trim() : '';
 }
 
-async function generateText({ option, preset, systemPrompt, userContent }) {
+async function generateText({ option, preset, systemPrompt, userContent, apiKeyOverride = null }) {
   const startTime = Date.now();
   const provider = option.provider;
   const controller = new AbortController();
@@ -121,20 +121,22 @@ async function generateText({ option, preset, systemPrompt, userContent }) {
   let body = null;
 
   if (provider === 'gemini') {
-    if (!env.geminiApiKey) {
+    const activeApiKey = apiKeyOverride || env.geminiApiKey;
+    if (!activeApiKey) {
       clearTimeout(timer);
       throw createProviderError('invalid_key', 0);
     }
     url = `${GEMINI_API_BASE_URL}/${encodeURIComponent(option.providerModelId)}:generateContent`;
-    headers['x-goog-api-key'] = env.geminiApiKey;
+    headers['x-goog-api-key'] = activeApiKey;
     body = JSON.stringify(buildGeminiPayload({ option, preset, systemPrompt, userContent }));
   } else if (provider === 'groq') {
-    if (!env.groqApiKey) {
+    const activeApiKey = apiKeyOverride || env.groqApiKey;
+    if (!activeApiKey) {
       clearTimeout(timer);
       throw createProviderError('invalid_key', 0);
     }
     url = GROQ_CHAT_COMPLETIONS_URL;
-    headers['Authorization'] = `Bearer ${env.groqApiKey}`;
+    headers['Authorization'] = `Bearer ${activeApiKey}`;
     body = JSON.stringify(buildGroqPayload({ option, preset, systemPrompt, userContent }));
   } else {
     clearTimeout(timer);

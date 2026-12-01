@@ -219,6 +219,106 @@
         Pada layar sempit, sidebar selalu dibuka lewat tombol menu.
       </p>
     </section>
+
+    <section aria-labelledby="heading-chatbot" class="sp-card sp-fade-up max-w-2xl p-5 sm:p-6 space-y-4" style="animation-delay: 140ms;">
+      <header class="pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h2 id="heading-chatbot" class="font-display text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+          Chatbot
+        </h2>
+      </header>
+
+      <p id="custom-key-status" class="text-sm font-medium text-slate-800 dark:text-slate-200">
+        Memuat status...
+      </p>
+
+      <form id="custom-key-form" autocomplete="off" novalidate class="space-y-4">
+        <fieldset class="space-y-2.5">
+          <legend class="text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
+            Penyedia
+          </legend>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label
+              id="label-provider-gemini"
+              for="radio-provider-gemini"
+              class="flex items-center gap-3 min-h-[44px] p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors duration-150 cursor-pointer focus-within:ring-2 focus-within:ring-brand-600 dark:focus-within:ring-brand-400"
+            >
+              <input
+                type="radio"
+                id="radio-provider-gemini"
+                name="custom-key-provider"
+                value="gemini"
+                checked
+                class="h-4 w-4 shrink-0 border-slate-300 dark:border-slate-600 text-brand-600 accent-brand-600 dark:accent-brand-500 focus:outline-none"
+              >
+              <span class="text-sm font-semibold text-slate-900 dark:text-white">Gemini</span>
+            </label>
+
+            <label
+              id="label-provider-groq"
+              for="radio-provider-groq"
+              class="flex items-center gap-3 min-h-[44px] p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors duration-150 cursor-pointer focus-within:ring-2 focus-within:ring-brand-600 dark:focus-within:ring-brand-400"
+            >
+              <input
+                type="radio"
+                id="radio-provider-groq"
+                name="custom-key-provider"
+                value="groq"
+                class="h-4 w-4 shrink-0 border-slate-300 dark:border-slate-600 text-brand-600 accent-brand-600 dark:accent-brand-500 focus:outline-none"
+              >
+              <span class="text-sm font-semibold text-slate-900 dark:text-white">Groq</span>
+            </label>
+          </div>
+
+          <p id="custom-key-provider-hint" class="hidden text-xs text-slate-600 dark:text-slate-400">
+            Hapus key terlebih dahulu untuk mengganti penyedia.
+          </p>
+        </fieldset>
+
+        <div class="space-y-1.5">
+          <label for="input-api-key" class="block text-sm font-semibold text-slate-800 dark:text-slate-200">
+            API key
+          </label>
+          <input
+            type="password"
+            id="input-api-key"
+            class="sp-input min-h-[40px]"
+            autocomplete="new-password"
+          >
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="input-api-password" class="block text-sm font-semibold text-slate-800 dark:text-slate-200">
+            Password akun
+          </label>
+          <input
+            type="password"
+            id="input-api-password"
+            class="sp-input min-h-[40px]"
+            autocomplete="current-password"
+          >
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 pt-1">
+          <button type="submit" id="btn-custom-key-save" class="sp-btn-primary min-h-[40px]">
+            Simpan
+          </button>
+          <button type="button" id="btn-custom-key-delete" class="sp-btn-secondary min-h-[40px] hidden">
+            Hapus
+          </button>
+        </div>
+      </form>
+
+      <p
+        id="custom-key-message"
+        role="alert"
+        class="hidden p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/70 text-red-700 dark:text-red-300 text-xs font-medium"
+      ></p>
+
+      <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+        Key ini dipakai bersama oleh semua petugas. Setelah tersimpan, pilihan model "Custom" muncul di chatbot.
+      </p>
+    </section>
   </main>
 
   <script src="/js/api.js"></script>

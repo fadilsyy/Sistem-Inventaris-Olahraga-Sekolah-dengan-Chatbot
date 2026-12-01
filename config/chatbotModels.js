@@ -4,6 +4,18 @@ const LOCAL_MODEL_ID = 'local';
 const LOCAL_MODEL_LABEL = 'Mock';
 const LOCAL_MODEL_SHORT_LABEL = 'Mock';
 
+// Konstanta opsi model custom (API key pengguna)
+const CUSTOM_MODEL_ID = 'custom';
+const CUSTOM_MODEL_SHORT_LABEL = 'Custom';
+const CUSTOM_PROVIDER_MODEL_MAP = {
+  gemini: 'gemini-flash',
+  groq: 'groq-gpt-oss-120b'
+};
+const CUSTOM_PROVIDER_LABELS = {
+  gemini: 'Custom (Gemini)',
+  groq: 'Custom (Groq)'
+};
+
 // ID model penyedia (sesuaikan string ID Gemini di bawah jika nama preview di AI Studio berbeda)
 const GEMINI_FLASH_LITE_MODEL_ID = 'gemini-3.5-flash-lite';
 const GEMINI_FLASH_MODEL_ID = 'gemini-3.8-flash';
@@ -95,11 +107,38 @@ const CHATBOT_MODELS = [
   }
 ];
 
+function buildCustomModelOption(provider) {
+  const targetModelId = CUSTOM_PROVIDER_MODEL_MAP[provider];
+  const label = CUSTOM_PROVIDER_LABELS[provider];
+  if (!targetModelId || !label) {
+    return null;
+  }
+
+  const targetModel = CHATBOT_MODELS.find((m) => m.id === targetModelId);
+  if (!targetModel) {
+    return null;
+  }
+
+  return {
+    id: CUSTOM_MODEL_ID,
+    label,
+    shortLabel: CUSTOM_MODEL_SHORT_LABEL,
+    provider: targetModel.provider,
+    providerModelId: targetModel.providerModelId,
+    reasoning: targetModel.reasoning
+  };
+}
+
 module.exports = {
   LOCAL_MODEL_ID,
   LOCAL_MODEL_LABEL,
+  CUSTOM_MODEL_ID,
+  CUSTOM_MODEL_SHORT_LABEL,
+  CUSTOM_PROVIDER_MODEL_MAP,
+  CUSTOM_PROVIDER_LABELS,
   DEFAULT_MODEL_ID,
   DEFAULT_PRESET,
   REASONING_PRESETS,
-  CHATBOT_MODELS
+  CHATBOT_MODELS,
+  buildCustomModelOption
 };

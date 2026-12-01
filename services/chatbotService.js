@@ -4,12 +4,16 @@ const AppError = require('../utils/AppError');
 const env = require('../config/env');
 const {
   LOCAL_MODEL_ID,
+  CUSTOM_MODEL_ID,
+  CUSTOM_MODEL_SHORT_LABEL,
   DEFAULT_MODEL_ID,
   DEFAULT_PRESET,
   REASONING_PRESETS,
-  CHATBOT_MODELS
+  CHATBOT_MODELS,
+  buildCustomModelOption
 } = require('../config/chatbotModels');
 const { generateText } = require('./llmProviderService');
+const customKeyService = require('./customKeyService');
 const { checkLlmRateLimit } = require('../middlewares/rateLimitMiddleware');
 
 const MAX_MESSAGE_LENGTH = 500;
@@ -32,6 +36,8 @@ const ACTIVITY_NOT_AVAILABLE_MESSAGE =
 
 const RATE_LIMIT_EXCEEDED_MESSAGE =
   'Terlalu banyak pertanyaan dalam waktu singkat. Silakan coba lagi sebentar lagi atau gunakan opsi lokal.';
+const CUSTOM_KEY_UNAVAILABLE_MESSAGE =
+  'Key custom belum dapat digunakan. Periksa key di menu Pengaturan atau pilih model lain.';
 
 // Instruksi sistem terperinci untuk mengatur perilaku, batas cakupan, dan akurasi data LLM
 const LLM_SYSTEM_PROMPT = [
@@ -75,9 +81,28 @@ function getAvailableModelOptions() {
   }));
 }
 
-function getPublicChatOptions() {
+async function getPublicChatOptions() {
+  const options = getAvailableModelOptions();
+
+  try {
+    const customCreds = await customKeyService.getDecryptedCustomKey();
+    if (customCreds) {
+      const customModel = buildCustomModelOption(customCreds.provider);
+      if (customModel) {
+        options.push({
+          id: CUSTOM_MODEL_ID,
+          label: customModel.label,
+          shortLabel: CUSTOM_MODEL_SHORT_LABEL,
+          supportsReasoning: true
+        });
+      }
+    }
+  } catch (err) {
+    console.warn('[CHATBOT OPTIONS] Gagal memuat opsi key custom:', err.message);
+  }
+
   return {
-    options: getAvailableModelOptions(),
+    options,
     presets: REASONING_PRESETS.map((p) => ({ id: p.id, label: p.label })),
     defaultPreset: DEFAULT_PRESET,
     defaultModel: DEFAULT_MODEL_ID
@@ -90,6 +115,22 @@ function resolveModelAndReasoning(options = {}) {
       ? String(options.model).trim()
       : DEFAULT_MODEL_ID;
 
+  const requestedPreset =
+    options && options.reasoning !== undefined && options.reasoning !== null
+      ? String(options.reasoning).trim()
+      : '';
+
+  const validPreset = REASONING_PRESETS.find((p) => p.id === requestedPreset);
+  const selectedPreset = validPreset ? validPreset.id : DEFAULT_PRESET;
+
+  if (requestedModelId === CUSTOM_MODEL_ID) {
+    return {
+      selectedModel: null,
+      selectedPreset,
+      isCustom: true
+    };
+  }
+
   const availableIds = new Set(getAvailableModelOptions().map((o) => o.id));
   const selectedModel = CHATBOT_MODELS.find(
     (m) => m.id === requestedModelId && availableIds.has(m.id)
@@ -99,17 +140,10 @@ function resolveModelAndReasoning(options = {}) {
     throw new AppError('Pilihan model tidak valid.', 400);
   }
 
-  const requestedPreset =
-    options && options.reasoning !== undefined && options.reasoning !== null
-      ? String(options.reasoning).trim()
-      : '';
-
-  const validPreset = REASONING_PRESETS.find((p) => p.id === requestedPreset);
-  const selectedPreset = validPreset ? validPreset.id : DEFAULT_PRESET;
-
   return {
     selectedModel,
-    selectedPreset
+    selectedPreset,
+    isCustom: false
   };
 }
 
@@ -589,7 +623,10 @@ function validateLlmOutput(llmText, referenceData, itemCount = 0) {
   return true;
 }
 
-function buildProviderFriendlyError(category, label) {
+function buildProviderFriendlyError(category, label, isCustom = false) {
+  if (isCustom && category === 'invalid_key') {
+    return CUSTOM_KEY_UNAVAILABLE_MESSAGE;
+  }
   if (category === 'limit') {
     return `Model ${label} sedang mencapai batas pemakaian. Silakan pilih model lain di menu pilihan model.`;
   }
@@ -600,19 +637,43 @@ function buildProviderFriendlyError(category, label) {
 }
 
 async function generateAssistantReply(rawMessage, options = {}) {
-  // 1. Validasi dan pemeriksaan pilihan model & penalaran
-  const { selectedModel, selectedPreset } = resolveModelAndReasoning(options);
+  // 1. Validasi pilihan model dan preset tanpa akses database
+  const { selectedModel, selectedPreset, isCustom } = resolveModelAndReasoning(options);
 
   // 2. Validasi dan sanitasi input
   const cleanMessage = sanitizeInput(rawMessage);
 
-  // 3. Penjaga keamanan dijalankan sebelum query database dan pemanggilan LLM
+  // 3. Penjaga keamanan dijalankan sebelum query database apa pun
   const guardRejection = detectGuardViolation(cleanMessage);
   if (guardRejection) {
     return guardRejection;
   }
 
-  // 4. Ambil data inventaris dan tentukan intent
+  // 4. Resolusi key dan konfigurasi model custom bila dipilih
+  let activeModel = selectedModel;
+  let customApiKey = null;
+
+  if (isCustom) {
+    let customCreds = null;
+    try {
+      customCreds = await customKeyService.getDecryptedCustomKey();
+    } catch (err) {
+      console.warn('[CHATBOT CUSTOM KEY] Gagal membaca key custom:', err.message);
+      return CUSTOM_KEY_UNAVAILABLE_MESSAGE;
+    }
+
+    if (!customCreds) {
+      return CUSTOM_KEY_UNAVAILABLE_MESSAGE;
+    }
+
+    activeModel = buildCustomModelOption(customCreds.provider);
+    if (!activeModel) {
+      return CUSTOM_KEY_UNAVAILABLE_MESSAGE;
+    }
+    customApiKey = customCreds.apiKey;
+  }
+
+  // 5. Ambil data inventaris dan tentukan intent
   const [items, activePinjam] = await Promise.all([
     barangModel.findAll(),
     peminjamanModel.findActive()
@@ -621,12 +682,11 @@ async function generateAssistantReply(rawMessage, options = {}) {
   const intent = detectIntent(cleanMessage.toLowerCase(), items);
   const baseReply = buildReply(intent, items, activePinjam);
 
-  // 5. Jalur opsi lokal (Mock) dipertahankan persis seperti perilaku aturan lokal
-  if (selectedModel.id === LOCAL_MODEL_ID) {
+  // 6. Jalur opsi lokal dan data sensitif peminjam/aktivitas stok
+  if (activeModel.id === LOCAL_MODEL_ID) {
     return baseReply;
   }
 
-  // 6. Jawaban yang memuat nama peminjam atau riwayat stok tetap diproses lokal (privasi & akurasi)
   if (containsBorrowerData(intent) || intent.type === 'AKTIVITAS_STOK') {
     return baseReply;
   }
@@ -637,28 +697,29 @@ async function generateAssistantReply(rawMessage, options = {}) {
     return RATE_LIMIT_EXCEEDED_MESSAGE;
   }
 
-  // 8. Kirim pertanyaan bersama konteks inventaris umum lengkap agar LLM bisa membandingkan atau menolak topik luar
+  // 8. Kirim pertanyaan bersama konteks inventaris umum lengkap ke penyedia LLM
   const llmDataContext = buildInventoryDataForLlm(items);
   const userContent = `PERTANYAAN:\n${cleanMessage}\n\nDATA:\n${llmDataContext}`;
 
   try {
     const llmReply = await generateText({
-      option: selectedModel,
+      option: activeModel,
       preset: selectedPreset,
       systemPrompt: LLM_SYSTEM_PROMPT,
-      userContent
+      userContent,
+      apiKeyOverride: customApiKey
     });
 
     if (!validateLlmOutput(llmReply, llmDataContext, items.length)) {
       console.warn('[LLM OUTPUT VALIDATION] Keluaran LLM gagal validasi, fallback ke jawaban dasar.', {
-        modelId: selectedModel.id
+        modelId: activeModel.id
       });
       return baseReply;
     }
 
     return llmReply;
   } catch (err) {
-    return buildProviderFriendlyError(err.category || 'other', selectedModel.label);
+    return buildProviderFriendlyError(err.category || 'other', activeModel.label, isCustom);
   }
 }
 

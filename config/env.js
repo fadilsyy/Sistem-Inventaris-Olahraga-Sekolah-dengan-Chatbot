@@ -8,7 +8,8 @@ const env = {
   jwtSecret: (process.env.JWT_SECRET || '').trim(),
   jwtExpiresIn: (process.env.JWT_EXPIRES_IN || '1d').trim(),
   geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
-  groqApiKey: (process.env.GROQ_API_KEY || '').trim()
+  groqApiKey: (process.env.GROQ_API_KEY || '').trim(),
+  keyEncryptionSecret: (process.env.KEY_ENCRYPTION_SECRET || '').trim()
 };
 
 if (!env.jwtSecret || env.jwtSecret.length < 16) {
