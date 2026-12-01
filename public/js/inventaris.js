@@ -51,6 +51,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const iconSortDirection = document.getElementById("icon-sort-direction");
   const labelSortDirection = document.getElementById("label-sort-direction");
 
+  const paginationBar = document.getElementById("pagination-bar");
+  const btnPagePrev = document.getElementById("btn-page-prev");
+  const btnPageNext = document.getElementById("btn-page-next");
+  const inputPageNumber = document.getElementById("input-page-number");
+  const labelTotalPages = document.getElementById("label-total-pages");
+  const paginationStatus = document.getElementById("pagination-status");
+
   // Elemen Modal 1: Tambah / Edit Barang
   const modalBarang = document.getElementById("modal-barang");
   const modalTitle = document.getElementById("modal-title");
@@ -115,6 +122,11 @@ document.addEventListener("DOMContentLoaded", () => {
   // Urutan elemen di array mencerminkan urutan penambahan chip (terakhir = prioritas kunci urutan)
   let activeChips = [];
   let sortDirection = "asc";
+
+  // State pagination di memori halaman
+  let currentPage = 1;
+  let totalPages = 1;
+  let loadRequestId = 0;
 
   function createDefaultChipState(type) {
     if (type === "nama") {
@@ -562,7 +574,7 @@ document.addEventListener("DOMContentLoaded", () => {
     activeChips.push(newChip);
     renderActiveChips();
     focusChipByType(type);
-    loadInventaris();
+    reloadFromFirstPage();
   }
 
   function removeFilterChip(type) {
@@ -570,14 +582,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (idx === -1) return;
     activeChips.splice(idx, 1);
     renderActiveChips();
-    loadInventaris();
+    reloadFromFirstPage();
   }
 
   function clearAllFilterChips() {
     if (!activeChips.length) return;
     activeChips = [];
     renderActiveChips();
-    loadInventaris();
+    reloadFromFirstPage();
   }
 
   function updateCategoryHint() {
@@ -602,12 +614,71 @@ document.addEventListener("DOMContentLoaded", () => {
   // =========================================================================
   // MUAT & RENDER TABEL INVENTARIS
   // =========================================================================
+  function updatePaginationUI(pagination) {
+    if (!paginationBar) return;
+
+    if (!pagination || (Number(pagination.totalItem) || 0) < 1) {
+      currentPage = 1;
+      totalPages = 1;
+      paginationBar.classList.add("hidden");
+      paginationBar.classList.remove("flex");
+      if (inputPageNumber) {
+        inputPageNumber.min = "1";
+        inputPageNumber.max = "1";
+        inputPageNumber.value = "1";
+      }
+      if (labelTotalPages) {
+        labelTotalPages.textContent = "dari 1";
+      }
+      if (paginationStatus) {
+        paginationStatus.textContent = "Halaman 1 dari 1";
+      }
+      if (btnPagePrev) {
+        btnPagePrev.disabled = true;
+      }
+      if (btnPageNext) {
+        btnPageNext.disabled = true;
+      }
+      return;
+    }
+
+    currentPage = Math.max(1, Number(pagination.halaman) || 1);
+    totalPages = Math.max(1, Number(pagination.totalHalaman) || 1);
+
+    paginationBar.classList.remove("hidden");
+    paginationBar.classList.add("flex");
+
+    if (inputPageNumber) {
+      inputPageNumber.min = "1";
+      inputPageNumber.max = String(totalPages);
+      inputPageNumber.value = String(currentPage);
+    }
+    if (labelTotalPages) {
+      labelTotalPages.textContent = `dari ${totalPages}`;
+    }
+    if (paginationStatus) {
+      paginationStatus.textContent = `Halaman ${currentPage} dari ${totalPages}`;
+    }
+    if (btnPagePrev) {
+      btnPagePrev.disabled = currentPage <= 1;
+    }
+    if (btnPageNext) {
+      btnPageNext.disabled = currentPage >= totalPages;
+    }
+  }
+
+  function reloadFromFirstPage() {
+    currentPage = 1;
+    return loadInventaris();
+  }
+
   async function loadInventaris() {
     if (hasAnyInvalidDateChip()) {
       renderActiveChips();
       return;
     }
 
+    const requestId = ++loadRequestId;
     renderTableSkeleton();
     const params = new URLSearchParams();
 
@@ -642,11 +713,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const activeSortKey = getActiveSortKey();
     params.append("urutKunci", activeSortKey);
     params.append("urutArah", sortDirection);
+    params.append("halaman", String(currentPage));
 
     const queryString = params.toString() ? `?${params.toString()}` : "";
 
     try {
       const response = await ApiClient.request(`/api/barang${queryString}`);
+      if (requestId !== loadRequestId) return;
+
       cachedItems = response.data || [];
       const meta = response.meta || {
         total_jenis: 0,
@@ -656,6 +730,8 @@ document.addEventListener("DOMContentLoaded", () => {
         total_unit_rusak: 0,
         total_unit_cukup: 0,
       };
+
+      updatePaginationUI(meta.pagination);
 
       animateCount(
         document.getElementById("stat-total-jenis"),
@@ -684,6 +760,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
       renderTable(cachedItems);
     } catch (err) {
+      if (requestId !== loadRequestId) return;
+
+      if (paginationBar) {
+        paginationBar.classList.add("hidden");
+        paginationBar.classList.remove("flex");
+      }
       tableBody.innerHTML = `
         <tr>
           <td colspan="6" class="py-8 px-4 text-center text-red-700 dark:text-red-300 font-medium">${escapeHtml(err.message)}</td>
@@ -1507,7 +1589,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (chip.type === "kategori" || chip.type === "status") {
         chip.value = e.target.value;
-        loadInventaris();
+        reloadFromFirstPage();
         return;
       }
 
@@ -1520,7 +1602,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else {
           chip.values = chip.values.filter((v) => v !== val);
         }
-        loadInventaris();
+        reloadFromFirstPage();
         return;
       }
 
@@ -1545,7 +1627,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         if (isValid) {
           clearTimeout(debounceTimer);
-          debounceTimer = setTimeout(loadInventaris, 300);
+          debounceTimer = setTimeout(() => {
+            reloadFromFirstPage();
+          }, 300);
         }
       }
     });
@@ -1566,15 +1650,65 @@ document.addEventListener("DOMContentLoaded", () => {
     btnSortDirection.addEventListener("click", () => {
       sortDirection = sortDirection === "asc" ? "desc" : "asc";
       updateSortButtonUI();
-      loadInventaris();
+      reloadFromFirstPage();
     });
   }
 
   searchInput.addEventListener("input", () => {
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(loadInventaris, 300);
+    debounceTimer = setTimeout(() => {
+      reloadFromFirstPage();
+    }, 300);
   });
 
+  if (btnPagePrev) {
+    btnPagePrev.addEventListener("click", () => {
+      if (currentPage <= 1) return;
+      currentPage = Math.max(1, currentPage - 1);
+      loadInventaris();
+    });
+  }
+
+  if (btnPageNext) {
+    btnPageNext.addEventListener("click", () => {
+      if (currentPage >= totalPages) return;
+      currentPage = Math.min(totalPages, currentPage + 1);
+      loadInventaris();
+    });
+  }
+
+  if (inputPageNumber) {
+    inputPageNumber.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+
+      const raw = inputPageNumber.value.trim();
+      if (!/^[+-]?\d+$/.test(raw)) {
+        inputPageNumber.value = String(currentPage);
+        return;
+      }
+
+      const parsed = Number(raw);
+      if (!Number.isSafeInteger(parsed)) {
+        inputPageNumber.value = String(currentPage);
+        return;
+      }
+
+      const targetPage = Math.min(Math.max(parsed, 1), totalPages);
+      if (targetPage === currentPage) {
+        inputPageNumber.value = String(currentPage);
+        return;
+      }
+
+      currentPage = targetPage;
+      loadInventaris();
+    });
+
+    inputPageNumber.addEventListener("blur", () => {
+      inputPageNumber.value = String(currentPage);
+    });
+  }
+  
   tableBody.addEventListener("click", (e) => {
     const actionBtn = e.target.closest("button[data-action]");
     if (!actionBtn) return;

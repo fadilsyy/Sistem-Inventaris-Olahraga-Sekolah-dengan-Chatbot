@@ -13,9 +13,10 @@ const getAll = asyncHandler(async (req, res) => {
     tglDiubahDari,
     tglDiubahSampai,
     urutKunci,
-    urutArah
+    urutArah,
+    halaman
   } = req.query;
-  const { items, summary } = await barangService.listBarang({
+  const { items, summary, pagination } = await barangService.listBarang({
     search,
     kategori,
     kondisi,
@@ -25,14 +26,17 @@ const getAll = asyncHandler(async (req, res) => {
     tglDiubahDari,
     tglDiubahSampai,
     urutKunci,
-    urutArah
+    urutArah,
+    halaman
   });
+
+  const meta = pagination ? { ...summary, pagination } : summary;
 
   return sendSuccess(res, {
     statusCode: 200,
     message: 'Daftar inventaris berhasil diambil.',
     data: items,
-    meta: summary
+    meta
   });
 });
 

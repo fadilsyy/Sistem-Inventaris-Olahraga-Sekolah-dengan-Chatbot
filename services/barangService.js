@@ -2,6 +2,10 @@ const barangModel = require('../models/barangModel');
 const stokModel = require('../models/stokModel');
 const AppError = require('../utils/AppError');
 
+// Satu-satunya tempat untuk mengatur jumlah baris barang per halaman pada tabel inventaris
+const ITEMS_PER_PAGE = 10;
+const POSITIVE_INT_REGEX = /^[0-9]+$/;
+
 const VALID_KATEGORI = ['Sport', 'Non-Sport'];
 const VALID_KONDISI = ['Baik', 'Cukup', 'Rusak'];
 const VALID_URUT_KUNCI = ['kode', 'nama', 'kategori', 'status', 'kondisi', 'ditambahkan', 'diubah'];
@@ -12,6 +16,22 @@ function ensureNotArray(value, label) {
   if (Array.isArray(value)) {
     throw new AppError(`Parameter ${label} tidak boleh diulang.`, 400);
   }
+}
+
+function parseHalamanParam(halaman) {
+  if (halaman === undefined) {
+    return null;
+  }
+  ensureNotArray(halaman, 'halaman');
+  const str = String(halaman).trim();
+  if (!POSITIVE_INT_REGEX.test(str)) {
+    throw new AppError('Parameter halaman harus berupa bilangan bulat minimal 1.', 400);
+  }
+  const parsed = Number(str);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw new AppError('Parameter halaman harus berupa bilangan bulat minimal 1.', 400);
+  }
+  return parsed;
 }
 
 function parseWibDateBound(value, label, { isEndExclusive = false } = {}) {
@@ -216,6 +236,7 @@ async function listBarang(filters = {}) {
   }
 
   const sortConfig = parseSortParams(filters.urutKunci, filters.urutArah);
+  const requestedPage = parseHalamanParam(filters.halaman);
 
   const rawItems = await barangModel.findAll({
     ...filters,
@@ -225,9 +246,9 @@ async function listBarang(filters = {}) {
     tglDiubahSampaiIso: tglDiubahSampaiBound ? tglDiubahSampaiBound.isoWib : ''
   });
 
-  const items = sortItemsInMemory(rawItems, sortConfig.urutKunci, sortConfig.urutArah, filters);
+  const allItems = sortItemsInMemory(rawItems, sortConfig.urutKunci, sortConfig.urutArah, filters);
 
-  const summary = items.reduce(
+  const summary = allItems.reduce(
     (acc, item) => {
       acc.total_jenis += 1;
       acc.total_unit_aset += item.stok_sistem;
@@ -249,7 +270,26 @@ async function listBarang(filters = {}) {
     }
   );
 
-  return { items, summary };
+  if (requestedPage === null) {
+    return { items: allItems, summary, pagination: null };
+  }
+
+  const totalItem = allItems.length;
+  const totalHalaman = Math.max(1, Math.ceil(totalItem / ITEMS_PER_PAGE));
+  const halaman = Math.min(requestedPage, totalHalaman);
+  const startIndex = (halaman - 1) * ITEMS_PER_PAGE;
+  const items = allItems.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+
+  return {
+    items,
+    summary,
+    pagination: {
+      halaman,
+      perHalaman: ITEMS_PER_PAGE,
+      totalItem,
+      totalHalaman
+    }
+  };
 }
 
 async function getBarangById(id) {
