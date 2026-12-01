@@ -54,6 +54,10 @@ router.get('/riwayat', protectPage, (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'views', 'riwayat.html'));
 });
 
+router.get('/pengaturan', protectPage, (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'views', 'pengaturan.html'));
+});
+
 // =========================================================================
 // 3. API ROUTES MODUL FITUR
 // =========================================================================
