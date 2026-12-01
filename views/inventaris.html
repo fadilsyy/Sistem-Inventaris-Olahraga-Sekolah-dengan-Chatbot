@@ -364,12 +364,10 @@
         <div class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
           <span>Halaman</span>
           <input
-            type="number"
+            type="text"
             id="input-page-number"
-            min="1"
-            max="1"
-            step="1"
             inputmode="numeric"
+            pattern="[0-9]*"
             value="1"
             aria-label="Nomor halaman"
             class="sp-input w-16 min-h-[40px] px-2 py-1.5 text-center text-xs font-semibold kpi-num"

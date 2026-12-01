@@ -623,8 +623,6 @@ document.addEventListener("DOMContentLoaded", () => {
       paginationBar.classList.add("hidden");
       paginationBar.classList.remove("flex");
       if (inputPageNumber) {
-        inputPageNumber.min = "1";
-        inputPageNumber.max = "1";
         inputPageNumber.value = "1";
       }
       if (labelTotalPages) {
@@ -649,8 +647,6 @@ document.addEventListener("DOMContentLoaded", () => {
     paginationBar.classList.add("flex");
 
     if (inputPageNumber) {
-      inputPageNumber.min = "1";
-      inputPageNumber.max = String(totalPages);
       inputPageNumber.value = String(currentPage);
     }
     if (labelTotalPages) {
@@ -1055,7 +1051,7 @@ document.addEventListener("DOMContentLoaded", () => {
       showBoxError(modalError, err.message);
     } finally {
       btnSave.disabled = false;
-      btnSave.textContent = "Simpan Barang";
+      btnSave.textContent = "Simpan";
     }
   });
 
@@ -1678,12 +1674,19 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   if (inputPageNumber) {
+    inputPageNumber.addEventListener("input", () => {
+      const digitsOnly = inputPageNumber.value.replace(/\D+/g, "");
+      if (inputPageNumber.value !== digitsOnly) {
+        inputPageNumber.value = digitsOnly;
+      }
+    });
+
     inputPageNumber.addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
       e.preventDefault();
 
-      const raw = inputPageNumber.value.trim();
-      if (!/^[+-]?\d+$/.test(raw)) {
+      const raw = inputPageNumber.value.replace(/\D+/g, "");
+      if (!raw) {
         inputPageNumber.value = String(currentPage);
         return;
       }
@@ -1708,7 +1711,7 @@ document.addEventListener("DOMContentLoaded", () => {
       inputPageNumber.value = String(currentPage);
     });
   }
-  
+
   tableBody.addEventListener("click", (e) => {
     const actionBtn = e.target.closest("button[data-action]");
     if (!actionBtn) return;
